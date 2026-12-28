@@ -1,25 +1,22 @@
 FROM alpine:latest
 LABEL maintainer="info@jfwenisch.com"
+# Tor version to build, e.g. tor-0.4.9.18. Defaults to the content of .tor-version
 ARG TORVERSION
-RUN if [ -z "$TORVERSION" ] ; then echo Build argument "TORVERSION" not provided. To build a specific version run with --build-arg TORVERSION=0.4.4.6 ; else echo Build argument torversion is $TORVERSION ; fi
-#Init
 
-
-RUN apk update
-# Add required build utitlities
-RUN apk --no-cache add --update \
+# Add required build utilities, libraries and lyrebird (obfs4) for usage as bridge
+RUN apk --no-cache add \
         gnupg \
         build-base \
         ca-certificates \
         gcc \
         wget \
-        git \
         libcap-dev \
         libevent \
         libevent-dev \
         libressl \
         libressl-dev \
         libseccomp-dev \
+        lyrebird \
         openssl \
         xz-libs \
         xz-dev \
@@ -27,36 +24,30 @@ RUN apk --no-cache add --update \
         zlib-dev \
         zstd \
         zstd-libs \
-        zstd-dev \
-        automake \
-        autoconf
+        zstd-dev
 
-RUN apk update && apk upgrade openssl
-#Add obfs4proxy for usage as bridge
-RUN apk add --no-cache lyrebird --repository https://dl-cdn.alpinelinux.org/alpine/edge/community
-# Create a group and user
-#RUN addgroup -S torusergrp && adduser -S toruser -G torusergrp
+# Build Tor from the official release tarball
+COPY .tor-version /tmp/.tor-version
+RUN set -eu; \
+    version="${TORVERSION:-$(tr -d '\r\n' < /tmp/.tor-version)}"; \
+    tarball="tor-${version#tor-}.tar.gz"; \
+    echo "Building ${tarball}"; \
+    mkdir /tmp/tor-src; \
+    cd /tmp/tor-src; \
+    for file in "$tarball" "$tarball.sha256sum"; do \
+        wget -q "https://dist.torproject.org/$file" \
+            || wget -q "https://archive.torproject.org/tor-package-archive/$file"; \
+    done; \
+    sha256sum -c "$tarball.sha256sum"; \
+    tar -xzf "$tarball" --strip-components=1; \
+    ./configure --disable-asciidoc; \
+    make -j"$(nproc)"; \
+    make install; \
+    cd /; \
+    rm -rf /tmp/tor-src /tmp/.tor-version
 
-RUN git clone https://gitlab.torproject.org/tpo/core/tor.git
-#Get the latest tag from remote not containing 'alpha' or 'dev' or 'rc' and switch to it (git checkout $release). 
-RUN if [ -z "$TORVERSION" ] ; then export TORVERSION=$(git ls-remote --tags --sort="v:refname" https://git.torproject.org/tor.git | grep -v 'rc'| grep -v 'alpha'| grep -v 'dev'| tail -n1| sed 's/.*\///; s/\^{}//') && cd tor && git checkout "$TORVERSION"; else echo Build argument torversion is $TORVERSION && cd tor && git checkout "$TORVERSION"; fi
-RUN cd tor && ./autogen.sh
-RUN cd tor && ./configure --with-libevent-dir=/usr/local --disable-asciidoc
-RUN cd tor && make
-RUN cd tor && make install
-RUN rm -rf /tor
-RUN rm -rf /var/cache/apk/*
 COPY torrc /etc/tor/torrc
-
 COPY entrypoint.sh /entrypoint.sh
-#Permission for tor-user
-#RUN chown -R toruser /etc/tor/torrc
 RUN chmod +x /entrypoint.sh
-#RUN mkdir /tor
-#RUN chown -R toruser /tor
-
-
-# Tell docker that all future commands should run as the appuser user
-#USER toruser
 
 ENTRYPOINT [ "/bin/sh" , "/entrypoint.sh" ]

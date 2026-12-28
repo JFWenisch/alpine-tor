@@ -1,7 +1,13 @@
 #!/bin/sh
 
+# /etc/tor/torrc is left untouched (it may be mounted read-only). The effective
+# configuration is regenerated on every start, so restarts don't duplicate options.
+BASE_TORRC="/etc/tor/torrc"
+TORRC="/tmp/torrc"
+cp "$BASE_TORRC" "$TORRC" || exit 1
+
 append_config() {
-  printf '%s\n' "$1" >> /etc/tor/torrc
+  printf '%s\n' "$1" >> "$TORRC"
 }
 
 append_if_set() {
@@ -90,5 +96,5 @@ append_if_set "ExitPolicy" "$ExitPolicy"
 append_if_set "PublishServerDescriptor" "$PublishServerDescriptor"
 append_if_set "Address" "$Address"
 
-echo "Running tor -f /etc/tor/torrc"
-exec tor -f /etc/tor/torrc
+echo "Running tor -f $TORRC"
+exec tor -f "$TORRC"
