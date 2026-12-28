@@ -1,13 +1,7 @@
 name: Chart CI
 
 on:
-  pull_request:
-    paths:
-      - "charts/tor-relay/**"
-      - ".github/workflows/chart-ci.yml"
   push:
-    branches:
-      - master
     paths:
       - "charts/tor-relay/**"
       - ".github/workflows/chart-ci.yml"
