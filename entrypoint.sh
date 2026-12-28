@@ -88,7 +88,29 @@ torrc_path=/etc/tor/torrc
 if [ -f "$torrc_path" ]; then
   echo "Using existing /etc/tor/torrc"
 else
+  # An arbitrary non-root UID cannot write under /etc. Keep generated config
+  # private in /tmp for that case; root can generate under /etc and hand it to
+  # the image's tor user before dropping privileges.
+  if [ "$(id -u)" -ne 0 ]; then
+    torrc_path=/tmp/torrc
+  fi
+  umask 077
   generate_tor_config
+  if [ "$(id -u)" -eq 0 ]; then
+    chown tor:tor "$torrc_path"
+    chmod 600 "$torrc_path"
+  fi
+fi
+
+# The image's default CMD uses /etc/tor/torrc. If generated config lives
+# elsewhere, redirect that default command to the selected path.
+if [ "$torrc_path" != /etc/tor/torrc ] \
+  && [ "$#" -ge 3 ] \
+  && [ "$1" = tor ] \
+  && [ "$2" = -f ] \
+  && [ "$3" = /etc/tor/torrc ]; then
+  shift 3
+  set -- tor -f "$torrc_path" "$@"
 fi
 
 # When the container is started as a non-root user (for example with Podman

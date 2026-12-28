@@ -1,0 +1,34 @@
+name: Container CI
+
+on:
+  push:
+    paths:
+      - "Containerfile"
+      - "entrypoint.sh"
+      - ".github/workflows/container-ci.yml"
+  pull_request:
+    paths:
+      - "Containerfile"
+      - "entrypoint.sh"
+      - ".github/workflows/container-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  nonroot-startup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build image
+        run: docker build --tag alpine-tor:test --file Containerfile .
+      - name: Verify generated config as an arbitrary non-root UID
+        run: |
+          docker run --rm --user 3000:3000 \
+            --tmpfs /var/lib/tor:rw,uid=3000,gid=3000 \
+            --tmpfs /var/log/tor:rw,uid=3000,gid=3000 \
+            --env mode=middle \
+            --env ORPort=9001 \
+            --env Nickname=CiNonRoot \
+            --env ContactInfo=ci@example.com \
+            alpine-tor:test tor -f /etc/tor/torrc --verify-config
