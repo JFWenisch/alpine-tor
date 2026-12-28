@@ -71,9 +71,24 @@ jobs:
 
       - name: Package and push
         run: |
+          set -euo pipefail
           helm package "$CHART_DIR" --destination "$RUNNER_TEMP/charts"
-          helm push "$RUNNER_TEMP/charts/${CHART_NAME}-${CHART_VERSION}.tgz" "$OCI_REPOSITORY"
+          push_output=$(helm push "$RUNNER_TEMP/charts/${CHART_NAME}-${CHART_VERSION}.tgz" "$OCI_REPOSITORY")
+          printf '%s\n' "$push_output"
+          digest=$(sed -n 's/^Digest: //p' <<< "$push_output")
+          if [[ ! "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+            echo "::error::Could not read the chart digest from helm push output."
+            exit 1
+          fi
+          echo "CHART_DIGEST=${digest}" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR for Cosign
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Sign with cosign (keyless)
         run: |
-          cosign sign --yes "ghcr.io/h3rmt/charts/${CHART_NAME}:${CHART_VERSION}"
+          cosign sign --yes "ghcr.io/h3rmt/charts/${CHART_NAME}@${CHART_DIGEST}"
