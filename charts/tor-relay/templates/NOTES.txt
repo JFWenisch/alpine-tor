@@ -1,0 +1,8 @@
+Tor relay {{ .Values.relay.nickname }} ({{ .Values.relay.mode }}) is deployed as {{ include "tor-relay.fullname" . }}.
+
+Pinned to node selector: {{ toJson .Values.nodeSelector }}
+
+ORPort {{ .Values.relay.orPort }} must be reachable from the internet.
+Check the relay status with:
+
+  kubectl -n {{ .Release.Namespace }} logs deploy/{{ include "tor-relay.fullname" . }}

@@ -1,0 +1,81 @@
+{{- $mode := .Values.relay.mode -}}
+{{- if not (has $mode (list "middle" "bridge" "exit")) -}}
+{{- fail (printf "relay.mode must be one of middle, bridge, exit; got %q" $mode) -}}
+{{- end -}}
+{{- if not .Values.nodeSelector -}}
+{{- fail "nodeSelector must be set so the relay is pinned to one node and its keys never move" -}}
+{{- end -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "tor-relay.fullname" . }}
+  labels:
+    {{- include "tor-relay.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "tor-relay.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tor-relay.selectorLabels" . | nindent 8 }}
+    spec:
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      # Tor never talks to the Kubernetes API, so the pod gets no API token.
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: {{ .Values.terminationGracePeriodSeconds }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: {{ .Chart.Name }}
+          image: {{ include "tor-relay.image" . | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: mode
+              value: {{ $mode | quote }}
+            - name: Nickname
+              value: {{ .Values.relay.nickname | quote }}
+            - name: ContactInfo
+              value: {{ .Values.relay.contactInfo | quote }}
+            - name: ORPort
+              value: {{ .Values.relay.orPort | quote }}
+            {{- if .Values.metrics.enabled }}
+            - name: MetricsPort
+              value: {{ .Values.metrics.port | quote }}
+            - name: MetricsPortPolicy
+              value: {{ .Values.metrics.policy | quote }}
+            {{- end }}
+            {{- with .Values.relay.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          ports:
+            - name: orport
+              containerPort: {{ .Values.relay.orPort }}
+              protocol: TCP
+              {{- if .Values.relay.hostPort }}
+              hostPort: {{ .Values.relay.orPort }}
+              {{- end }}
+            {{- if .Values.metrics.enabled }}
+            - name: metrics
+              containerPort: {{ .Values.metrics.port }}
+              protocol: TCP
+            {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/tor
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "tor-relay.claimName" . }}

@@ -1,0 +1,32 @@
+{{- if and .Values.metrics.enabled .Values.metrics.networkPolicy.enabled }}
+{{- $peers := list }}
+{{- range .Values.metrics.networkPolicy.allowedNamespaces }}
+{{- $peers = append $peers (dict "namespaceSelector" (dict "matchLabels" (dict "kubernetes.io/metadata.name" .))) }}
+{{- end }}
+{{- $peers = concat $peers (default (list) .Values.metrics.networkPolicy.extraFrom) }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "tor-relay.fullname" . }}
+  labels:
+    {{- include "tor-relay.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "tor-relay.selectorLabels" . | nindent 6 }}
+  policyTypes:
+    - Ingress
+  ingress:
+    # The ORPort is public and must stay reachable from any source.
+    - ports:
+        - port: {{ .Values.relay.orPort }}
+          protocol: TCP
+    # Metrics are reachable only from the allowed peers.
+    {{- if $peers }}
+    - from:
+        {{- toYaml $peers | nindent 8 }}
+      ports:
+        - port: {{ .Values.metrics.port }}
+          protocol: TCP
+    {{- end }}
+{{- end }}

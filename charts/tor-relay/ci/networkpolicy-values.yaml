@@ -1,0 +1,20 @@
+# CI-only: renders the metrics NetworkPolicy with allowed namespaces and extra peers.
+nodeSelector:
+  kubernetes.io/hostname: ci-node.example.com
+relay:
+  mode: middle
+  nickname: CiNetpol
+  contactInfo: ci@example.com
+  orPort: 9001
+metrics:
+  enabled: true
+  networkPolicy:
+    enabled: true
+    allowedNamespaces:
+      - monitoring
+    extraFrom:
+      - podSelector:
+          matchLabels:
+            app: vmagent
+  serviceMonitor:
+    enabled: true

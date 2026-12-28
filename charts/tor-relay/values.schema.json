@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "nodeSelector"
+  ],
+  "properties": {
+    "nameOverride": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fullnameOverride": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "image": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tag": {
+          "examples": [
+            "latest",
+            "0.1.0"
+          ],
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pullPolicy": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "Always",
+            "IfNotPresent",
+            "Never",
+            null
+          ]
+        }
+      }
+    },
+    "imagePullSecrets": {
+      "type": [
+        "array",
+        "null"
+      ]
+    },
+    "nodeSelector": {
+      "type": "object",
+      "minProperties": 1
+    },
+    "podSecurityContext": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "securityContext": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "resources": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "terminationGracePeriodSeconds": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "relay": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "nickname",
+        "contactInfo"
+      ],
+      "properties": {
+        "mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "middle",
+            "bridge",
+            "exit",
+            null
+          ]
+        },
+        "nickname": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9]{1,19}$"
+        },
+        "contactInfo": {
+          "type": "string",
+          "minLength": 3
+        },
+        "orPort": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "maximum": 65535,
+          "minimum": 1
+        },
+        "hostPort": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "extraEnv": {
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      }
+    },
+    "metrics": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "enabled": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "port": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "maximum": 65535,
+          "minimum": 1
+        },
+        "policy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "networkPolicy": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "allowedNamespaces": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "type": "string"
+              }
+            },
+            "extraFrom": {
+              "type": [
+                "array",
+                "null"
+              ]
+            }
+          }
+        },
+        "serviceMonitor": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "enabled": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "apiVersion": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[a-z0-9.-]+/v[a-z0-9]+$"
+            },
+            "interval": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "labels": {
+              "type": [
+                "object",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "persistence": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "existingClaim": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "storageClass": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "accessMode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "ReadWriteOnce",
+            null
+          ]
+        },
+        "size": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

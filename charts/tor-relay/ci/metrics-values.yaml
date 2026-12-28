@@ -1,0 +1,12 @@
+# CI-only: renders the metrics Service, ServiceMonitor and NetworkPolicy.
+nodeSelector:
+  kubernetes.io/hostname: ci-node.example.com
+relay:
+  mode: middle
+  nickname: CiMetrics
+  contactInfo: ci@example.com
+  orPort: 9001
+metrics:
+  enabled: true
+  serviceMonitor:
+    enabled: true

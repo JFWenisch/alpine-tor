@@ -1,0 +1,79 @@
+name: Chart release
+
+on:
+  push:
+    # Separate from the image release (v*) so one tag never triggers both.
+    tags:
+      - "chart-v*"
+
+env:
+  CHART_DIR: charts/tor-relay
+  CHART_NAME: tor-relay
+  OCI_REPOSITORY: oci://ghcr.io/h3rmt/charts
+  HELM_VERSION: v4.3.0
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      # Keyless cosign signing uses the GitHub OIDC token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Check tag matches Chart.yaml version
+        run: |
+          tag_version="${GITHUB_REF_NAME#chart-v}"
+          chart_version=$(awk '/^version:/ {print $2; exit}' "$CHART_DIR/Chart.yaml")
+          if [ "$tag_version" != "$chart_version" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match Chart.yaml version ${chart_version}"
+            exit 1
+          fi
+          echo "CHART_VERSION=${chart_version}" >> "$GITHUB_ENV"
+
+      - name: Check values.schema.json is up to date
+        run: |
+          helm plugin install https://github.com/losisin/helm-values-schema-json.git \
+            --version v3.0.1 --verify=false
+          helm schema "$CHART_DIR"
+          if ! git diff --exit-code -- "$CHART_DIR/values.schema.json"; then
+            echo "::error::values.schema.json is out of date. Regenerate it before tagging."
+            exit 1
+          fi
+
+      - name: Lint
+        run: |
+          helm lint "$CHART_DIR" --strict -f "$CHART_DIR/ci/middle-values.yaml"
+
+      - name: Log in to GHCR
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$REGISTRY_TOKEN" | helm registry login ghcr.io \
+            --username "$GITHUB_ACTOR" --password-stdin
+
+      - name: Refuse to overwrite an existing version
+        run: |
+          if helm pull "${OCI_REPOSITORY}/${CHART_NAME}" --version "$CHART_VERSION" \
+            --destination "$RUNNER_TEMP/existing" > /dev/null 2>&1; then
+            echo "::error::${CHART_NAME} ${CHART_VERSION} is already published. Bump the version in Chart.yaml."
+            exit 1
+          fi
+
+      - name: Package and push
+        run: |
+          helm package "$CHART_DIR" --destination "$RUNNER_TEMP/charts"
+          helm push "$RUNNER_TEMP/charts/${CHART_NAME}-${CHART_VERSION}.tgz" "$OCI_REPOSITORY"
+
+      - name: Sign with cosign (keyless)
+        run: |
+          cosign sign --yes "ghcr.io/h3rmt/charts/${CHART_NAME}:${CHART_VERSION}"

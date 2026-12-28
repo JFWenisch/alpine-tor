@@ -1,0 +1,80 @@
+name: Chart CI
+
+on:
+  pull_request:
+    paths:
+      - "charts/tor-relay/**"
+      - ".github/workflows/chart-ci.yml"
+  push:
+    branches:
+      - master
+    paths:
+      - "charts/tor-relay/**"
+      - ".github/workflows/chart-ci.yml"
+
+env:
+  CHART_DIR: charts/tor-relay
+  HELM_VERSION: v4.3.0
+  HELM_SCHEMA_PLUGIN_VERSION: v3.0.1
+  KUBECONFORM_VERSION: v0.8.0
+  KUBECONFORM_SHA256: 9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883
+  KUBERNETES_VERSION: "1.33.0"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Install helm-values-schema-json
+        run: |
+          helm plugin install https://github.com/losisin/helm-values-schema-json.git \
+            --version "$HELM_SCHEMA_PLUGIN_VERSION" --verify=false
+      - name: Check values.schema.json is up to date
+        run: |
+          helm schema "$CHART_DIR"
+          if ! git diff --exit-code -- "$CHART_DIR/values.schema.json"; then
+            echo "::error::values.schema.json is out of date. Run 'helm schema $CHART_DIR' and commit the result."
+            exit 1
+          fi
+      - name: Lint
+        run: |
+          helm lint "$CHART_DIR" --strict -f "$CHART_DIR/ci/middle-values.yaml"
+
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Install kubeconform
+        run: |
+          archive="$RUNNER_TEMP/kubeconform.tar.gz"
+          curl -fsSL -o "$archive" \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          echo "${KUBECONFORM_SHA256}  ${archive}" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" kubeconform
+          sudo install "$RUNNER_TEMP/kubeconform" /usr/local/bin/kubeconform
+      - name: Render and validate manifests
+        run: |
+          for values in "$CHART_DIR"/ci/*-values.yaml; do
+            name=$(basename "$values" -values.yaml)
+            out="$RUNNER_TEMP/$name.yaml"
+            helm template "$name" "$CHART_DIR" -f "$values" > "$out"
+            # -ignore-missing-schemas: ServiceMonitor is a CRD with no built-in schema.
+            kubeconform -strict -summary -ignore-missing-schemas \
+              -kubernetes-version "$KUBERNETES_VERSION" "$out"
+          done
+      - name: Missing nodeSelector must fail
+        run: |
+          if helm template negative "$CHART_DIR" -f "$CHART_DIR/ci/middle-values.yaml" \
+            --set nodeSelector=null > /dev/null 2>&1; then
+            echo "::error::chart rendered without nodeSelector; it must be required"
+            exit 1
+          fi

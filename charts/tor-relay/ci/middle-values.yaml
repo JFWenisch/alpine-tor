@@ -1,0 +1,8 @@
+# Values used by CI to lint and render the chart. Not deployed anywhere.
+nodeSelector:
+  kubernetes.io/hostname: ci-node.example.com
+relay:
+  mode: middle
+  nickname: CiMiddle
+  contactInfo: ci@example.com
+  orPort: 9001

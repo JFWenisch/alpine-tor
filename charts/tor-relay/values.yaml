@@ -1,0 +1,82 @@
+# Default values for tor-relay.
+# values.schema.json is generated from the @schema annotations below.
+# Regenerate with: helm schema ./charts/tor-relay
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: ghcr.io/h3rmt/alpine-tor
+  # Defaults to the chart appVersion. Pin a tag or digest in production.
+  tag: "" # @schema examples: [latest, "0.1.0"]
+  pullPolicy: IfNotPresent # @schema enum:[Always, IfNotPresent, Never]
+
+imagePullSecrets: []
+
+# Required. Pins the relay to matching nodes, so its keys never move.
+# Example: {kubernetes.io/hostname: home-2.h3rmt.dev}
+nodeSelector: {} # @schema required:true; minProperties:1
+
+podSecurityContext: {}
+
+securityContext: {}
+
+resources: {}
+
+# Tor shuts down gracefully on SIGTERM. Give it time to finish.
+terminationGracePeriodSeconds: 60 # @schema minimum:0
+
+relay:
+  # middle: guard/middle relay. bridge: obfs4 bridge. exit: untested upstream.
+  mode: middle # @schema enum:[middle, bridge, exit]
+  # Tor nickname: 1-19 alphanumeric characters.
+  nickname: "" # @schema required:true; pattern:^[a-zA-Z0-9]{1,19}$
+  # Public contact address. Shown in the relay directory.
+  contactInfo: "" # @schema required:true; minLength:3
+  # Port advertised to other Tor relays.
+  orPort: 9001 # @schema minimum:1; maximum:65535
+  # Publish the ORPort on the node's own IP. Needed when the relay is reached
+  # directly, without a Service.
+  hostPort: true
+  # Extra environment variables for the container. Use this for every Tor
+  # option that is not listed above, named TOR_<Option>. The entrypoint turns
+  # them into torrc lines. Examples:
+  #
+  # extraEnv:
+  #   - name: TOR_AccountingStart
+  #     value: "week 1 01:00"
+  #   - name: TOR_AccountingMax
+  #     value: "2 TBytes"
+  extraEnv: []
+
+# Tor's built-in Prometheus endpoint (MetricsPort). Exposed only through a
+# ClusterIP Service, never on the node IP. A NetworkPolicy limits who can reach it.
+metrics:
+  enabled: false
+  port: 9035 # @schema minimum:1; maximum:65535
+  # Tor's MetricsPortPolicy. Tor only checks the source address, so "accept *"
+  # relies on the NetworkPolicy below. Set a narrower policy if you turn that off.
+  policy: "accept *"
+  networkPolicy:
+    # Limits who can reach the metrics port. When off, any pod in the cluster
+    # can read the metrics.
+    enabled: false
+    # Namespaces allowed to scrape the metrics port.
+    allowedNamespaces:
+      - monitoring
+    # Raw NetworkPolicy peers added to the allowed sources, for example pod selectors.
+    extraFrom: []
+  serviceMonitor:
+    # Create a ServiceMonitor. Needs the CRD for this apiVersion installed.
+    enabled: false
+    apiVersion: monitoring.coreos.com/v1 # @schema pattern:^[a-z0-9.-]+/v[a-z0-9]+$
+    interval: 30s
+    # Extra labels, for example to match a Prometheus serviceMonitorSelector.
+    labels: {}
+
+persistence:
+  # Use an existing PVC instead of creating one. Keys are stored here.
+  existingClaim: ""
+  storageClass: local-path
+  accessMode: ReadWriteOnce # @schema enum:[ReadWriteOnce]
+  size: 1Gi
