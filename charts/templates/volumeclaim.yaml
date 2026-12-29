@@ -1,11 +1,17 @@
+{{- if and .Values.persistence.enabled (not .Values.persistence.existingClaim) }}
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "alpine-tor.fullname" . }}-volumeclaim
+  name: {{ include "alpine-tor.claimName" . }}
+  labels:
+    {{- include "alpine-tor.labels" . | nindent 4 }}
 spec:
-  storageClassName: alpine-tor-storage
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . | quote }}
+  {{- end }}
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
-      storage: 100M
+      storage: {{ .Values.persistence.size }}
+{{- end }}

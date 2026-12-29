@@ -69,7 +69,7 @@ If you want to serve an exit notice page anyway, also set `DirPort` and `DirPort
 
 ## Kubernetes Manifests
 
-Raw Kubernetes manifests live in [manifests/README.md](/c:/Git/alpine-tor/manifests/README.md).
+Raw Kubernetes manifests live in [manifests/README.md](manifests/README.md).
 
 Available files:
 
@@ -84,11 +84,11 @@ Quickstart:
 kubectl apply -f manifests/alpine-tor-proxy.deployment.yaml
 ```
 
-The detailed manifest descriptions, exposed ports, and file-by-file notes are in [manifests/README.md](/c:/Git/alpine-tor/manifests/README.md).
+The detailed manifest descriptions, exposed ports, and file-by-file notes are in [manifests/README.md](manifests/README.md).
 
 ## Helm Chart
 
-The Helm chart lives in [charts/README.md](/c:/Git/alpine-tor/charts/README.md).
+The Helm chart lives in [charts/README.md](charts/README.md).
 
 Quickstart:
 
@@ -102,7 +102,7 @@ Bridge example:
 helm install alpine-tor-bridge ./charts --set mode=bridge --set service.tororport=443 --set service.tortransportport=4444
 ```
 
-For chart values, persistence, NodePort behavior, and mode-specific examples, see [charts/README.md](/c:/Git/alpine-tor/charts/README.md).
+For chart values, persistence, NodePort behavior, and mode-specific examples, see [charts/README.md](charts/README.md).
 
 ## Notes
 

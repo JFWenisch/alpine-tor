@@ -2,15 +2,27 @@
 # This is a YAML-formatted file.
 # Declare variables to be passed into your templates.
 
+# Instances sharing a data directory can't run side by side. Only raise this above 1
+# with persistence disabled.
 replicaCount: 1
 
 image:
-  repository: jfwenisch/alpine-tor
+  repository: ghcr.io/jfwenisch/alpine-tor
+  # Defaults to the chart's appVersion
   tag: ""
   pullPolicy: Always
 
 mode: proxy
-mountpath: /tmp
+
+# Tor's data directory, including the identity keys of relays and bridges
+persistence:
+  # If disabled, an emptyDir is used and the identity is lost when the pod is removed
+  enabled: true
+  # Use a claim you manage yourself instead of creating one
+  existingClaim: ""
+  # Leave empty to use the cluster's default storage class
+  storageClass: ""
+  size: 100Mi
 
 imagePullSecrets: []
 nameOverride: ""
@@ -35,7 +47,9 @@ securityContext: {}
   # runAsUser: 1000
 
 service:
-  type: NodePort
+  # Leave empty for ClusterIP in proxy mode and LoadBalancer for middle, bridge and exit
+  type: ""
+  annotations: {}
   tororport:  443
   tortransportport: 4444
   torsocksport: 9050
@@ -44,7 +58,6 @@ service:
   torcontactinfo: ""
   tornickname: ""
   tordnsport:
-  tordnslistenaddress:
   tormyfamily:
   torhiddenservicedir:
   torhiddenserviceport:
@@ -55,8 +68,8 @@ service:
   exitnodes:
 
 
-#If set to true, the same ports that are specified as tordirport,tororport and torsocksport  will be used as nodeport
-#Warning: If set to true, the specified ports have to be within the kubernetes nodePort rang (default 30000 - 32767)
+# If set to true, the service ports are also used as node ports (ignored for ClusterIP).
+# The ports then have to be within the Kubernetes NodePort range (default 30000 - 32767)
 samenodeport: false
 
 resources: {}

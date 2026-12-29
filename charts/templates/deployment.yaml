@@ -1,4 +1,7 @@
 {{- $mode := .Values.mode | default "proxy" -}}
+{{- if and .Values.persistence.enabled (gt (int .Values.replicaCount) 1) -}}
+{{- fail "replicaCount above 1 requires persistence.enabled=false: Tor instances can't share a data directory" -}}
+{{- end -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,6 +10,9 @@ metadata:
     {{- include "alpine-tor.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
+  # The old pod has to release the lock on the data directory before the new one starts
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       {{- include "alpine-tor.selectorLabels" . | nindent 6 }}
@@ -22,8 +28,12 @@ spec:
       serviceAccountName: {{ include "alpine-tor.serviceAccountName" . }}
       volumes:
         - name: alpine-tor-storage
+          {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:
-            claimName: {{ include "alpine-tor.fullname" . }}-volumeclaim
+            claimName: {{ include "alpine-tor.claimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
@@ -70,8 +80,6 @@ spec:
               value: {{ .Values.service.tornickname | default "" | quote}}
             - name: DNSPort
               value: {{ .Values.service.tordnsport | default "" | quote}}
-            - name: DNSListenAddress
-              value: {{ .Values.service.tordnslistenaddress | default "" | quote}}
             - name: MyFamily
               value: {{ .Values.service.tormyfamily | default "" | quote}}
             - name: HiddenServiceDir
@@ -81,9 +89,9 @@ spec:
             - name: ExitPolicy
               value: {{ .Values.service.torexitpolicy | default "" | quote}}
             - name: ReducedExitPolicy
-              value: {{ .Values.service.torreducedexitpolicy | default "" | quote}}
+              value: {{ if kindIs "invalid" .Values.service.torreducedexitpolicy }}""{{ else }}{{ .Values.service.torreducedexitpolicy | quote }}{{ end }}
             - name: PublishServerDescriptor
-              value: {{ .Values.service.torpublishserverdescriptor | default "" | quote}}
+              value: {{ if kindIs "invalid" .Values.service.torpublishserverdescriptor }}""{{ else }}{{ .Values.service.torpublishserverdescriptor | quote }}{{ end }}
             - name: Address
               value: {{ .Values.service.toraddress | default "" | quote}}
             - name: ExitNodes

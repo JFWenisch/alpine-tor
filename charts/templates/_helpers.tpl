@@ -52,6 +52,26 @@ app.kubernetes.io/instance: {{ .Release.Name }}
 {{- end -}}
 
 {{/*
+Service type: unless set explicitly, the unauthenticated proxy stays inside the cluster
+*/}}
+{{- define "alpine-tor.serviceType" -}}
+{{- if .Values.service.type -}}
+    {{ .Values.service.type }}
+{{- else if eq (.Values.mode | default "proxy") "proxy" -}}
+    ClusterIP
+{{- else -}}
+    LoadBalancer
+{{- end -}}
+{{- end -}}
+
+{{/*
+Name of the persistent volume claim
+*/}}
+{{- define "alpine-tor.claimName" -}}
+{{- .Values.persistence.existingClaim | default (printf "%s-data" (include "alpine-tor.fullname" .)) -}}
+{{- end -}}
+
+{{/*
 Create the name of the service account to use
 */}}
 {{- define "alpine-tor.serviceAccountName" -}}

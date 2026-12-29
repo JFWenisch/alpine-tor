@@ -84,7 +84,6 @@ case "$mode" in
 esac
 
 append_if_set "DNSPort" "$DNSPort"
-append_if_set "DNSListenAddress" "$DNSListenAddress"
 if [ "$mode" != "bridge" ]; then
   append_if_set "MyFamily" "$MyFamily"
 fi
